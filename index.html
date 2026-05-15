@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Очередь.kg — умные очереди для всех</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        /* Переключение режимов */
+        .mode-switch {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .mode-btn {
+            background: rgba(255,255,255,0.2);
+            border: 2px solid rgba(255,255,255,0.5);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 40px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        .mode-btn.active {
+            background: white;
+            color: #667eea;
+            border-color: white;
+        }
+
+        /* Карточки режимов */
+        .mode-panel {
+            display: none;
+            max-width: 500px;
+            margin: 0 auto;
+        }
+
+        .mode-panel.active {
+            display: block;
+        }
+
+        .card {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            margin-bottom: 20px;
+        }
+
+        h1 {
+            font-size: 28px;
+            margin-bottom: 10px;
+            color: #333;
+        }
+
+        .sub {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+
+        /* Очередь */
+        .queue-number {
+            font-size: 72px;
+            font-weight: bold;
+            color: #667eea;
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .info-box {
+            background: #f0f0f0;
+            border-radius: 15px;
+            padding: 20px;
+            margin: 20px 0;
+            text-align: center;
+        }
+
+        .wait-time {
+            font-size: 36px;
+            font-weight: bold;
+            color: #e74c3c;
+        }
+
+        .current-number {
+            font-size: 48px;
+            font-weight: bold;
+            color: #27ae60;
+        }
+
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 40px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 10px;
+            transition: 0.3s;
+        }
+
+        button:active {
+            transform: scale(0.97);
+        }
+
+        button.danger {
+            background: #e74c3c;
+        }
+
+        button.success {
+            background: #27ae60;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 12px;
+            margin: 10px 0;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            font-size: 16px;
+        }
+
+        .history-item {
+            background: #f9f9f9;
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 10px;
+            font-size: 14px;
+        }
+
+        .tablet-view {
+            text-align: center;
+        }
+
+        .big-number {
+            font-size: 120px;
+            font-weight: bold;
+            color: #27ae60;
+        }
+
+        .qr-code {
+            text-align: center;
+            padding: 20px;
+            background: white;
+            border-radius: 15px;
+        }
+
+        .qr-placeholder {
+            font-size: 14px;
+            color: #999;
+            margin-top: 10px;
+        }
+
+        @media (max-width: 600px) {
+            .card {
+                padding: 20px;
+            }
+            .big-number {
+                font-size: 80px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="mode-switch">
+    <button class="mode-btn active" onclick="switchMode('patient')">📱 Пациент / Посетитель</button>
+    <button class="mode-btn" onclick="switchMode('staff')">👨‍⚕️ Сотрудник / Админ</button>
+    <button class="mode-btn" onclick="switchMode('screen')">📺 Табло в зале</button>
+</div>
+
+<!-- РЕЖИМ ПОСЕТИТЕЛЯ -->
+<div id="patient-panel" class="mode-panel active">
+    <div class="card">
+        <h1>🏥 Очередь.kg</h1>
+        <div class="sub">Электронная очередь в поликлинику №1, Бишкек</div>
+        
+        <div id="patient-ticket-area">
+            <button onclick="takeTicket()" style="background: #27ae60;">🎫 ВЗЯТЬ ТАЛОН</button>
+        </div>
+        
+        <div id="patient-status" style="display: none;">
+            <div class="queue-number" id="ticket-number">42</div>
+            <div class="info-box">
+                <div>Ваше место в очереди</div>
+                <div class="wait-time" id="position-in-queue">—</div>
+                <div style="margin-top: 10px;">сейчас обслуживается</div>
+                <div class="current-number" id="current-serving">—</div>
+            </div>
+            <div class="info-box">
+                <div>⏰ Примерное ожидание</div>
+                <div id="estimated-time">— минут</div>
+            </div>
+            <button onclick="refreshStatus()">🔄 Обновить</button>
+        </div>
+    </div>
+    
+    <div class="card">
+        <h3>📋 Как это работает</h3>
+        <p style="color:#666; line-height: 1.6;">
+            1. Нажмите «Взять талон» — получите номер<br>
+            2. Отслеживайте очередь в реальном времени<br>
+            3. Когда останется 2 человека — получите уведомление<br>
+            4. Можно отойти в кафе или туалет — приложение позовёт
+        </p>
+    </div>
+</div>
+
+<!-- РЕЖИМ СОТРУДНИКА -->
+<div id="staff-panel" class="mode-panel">
+    <div class="card">
+        <h1>👨‍⚕️ Панель сотрудника</h1>
+        <div class="sub">Поликлиника №1 · Кабинет 204</div>
+        
+        <div class="info-box">
+            <div>Текущий талон</div>
+            <div class="current-number" id="staff-current">—</div>
+        </div>
+        
+        <div class="info-box">
+            <div>Осталось в очереди</div>
+            <div id="queue-count">0 человек</div>
+        </div>
+        
+        <button onclick="nextInQueue()" id="next-btn" class="success">▶ СЛЕДУЮЩИЙ ПАЦИЕНТ</button>
+        <button onclick="resetQueue()" class="danger" style="background:#e74c3c; margin-top:10px;">🔄 Сбросить очередь</button>
+        
+        <div style="margin-top: 20px;">
+            <h3>📜 История обслуживания</h3>
+            <div id="history-list"></div>
+        </div>
+    </div>
+</div>
+
+<!-- РЕЖИМ ТАБЛО -->
+<div id="screen-panel" class="mode-panel">
+    <div class="card tablet-view">
+        <h1>🏥 Поликлиника №1</h1>
+        <div class="sub">Кабинет 204 · Врач: Айгуль Асановна</div>
+        
+        <div class="big-number" id="screen-current">—</div>
+        <div style="font-size: 18px; margin: 10px 0;">СЕЙЧАС ПРИГЛАШАЮТ</div>
+        
+        <div style="margin-top: 30px;">
+            <div>Предыдущие талоны:</div>
+            <div id="screen-history" style="font-size: 14px; color: #999;"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // === ХРАНИЛИЩЕ (localStorage) ===
+    let queueData = {
+        tickets: [],        // массив номеров в очереди
+        current: null,      // текущий обслуживаемый
+        history: []         // уже обслуженные
+    };
+    
+    // Загрузка из localStorage
+    function loadQueue() {
+        const saved = localStorage.getItem('queue_kg');
+        if (saved) {
+            queueData = JSON.parse(saved);
+        } else {
+            // Данные по умолчанию
+            queueData = {
+                tickets: [15, 16, 17, 18, 19],
+                current: 14,
+                history: [10, 11, 12, 13]
+            };
+        }
+        updateAllUI();
+    }
+    
+    // Сохранение
+    function saveQueue() {
+        localStorage.setItem('queue_kg', JSON.stringify(queueData));
+        updateAllUI();
+    }
+    
+    // Обновление всех UI
+    function updateAllUI() {
+        updateStaffUI();
+        updatePatientUI();
+        updateScreenUI();
+    }
+    
+    // === СОТРУДНИК ===
+    function updateStaffUI() {
+        document.getElementById('staff-current').innerText = queueData.current || '—';
+        const count = queueData.tickets.length;
+        document.getElementById('queue-count').innerText = count + ' человек';
+        
+        // История
+        const historyDiv = document.getElementById('history-list');
+        if (historyDiv) {
+            historyDiv.innerHTML = queueData.history.slice(-10).reverse().map(t => 
+                `<div class="history-item">✅ Талон №${t} — ${new Date().toLocaleTimeString()}</div>`
+            ).join('');
+        }
+    }
+    
+    function nextInQueue() {
+        if (queueData.tickets.length === 0) {
+            alert('Очередь пуста! Нет пациентов.');
+            return;
+        }
+        
+        // Перемещаем текущего в историю, если был
+        if (queueData.current !== null) {
+            queueData.history.push(queueData.current);
+        }
+        
+        // Берём следующего
+        queueData.current = queueData.tickets.shift();
+        
+        // Ограничим историю 30 записями
+        if (queueData.history.length > 30) queueData.history.shift();
+        
+        saveQueue();
+        
+        // Имитация звука (опционально)
+        speakText(`Приглашается талон номер ${queueData.current}`);
+    }
+    
+    function resetQueue() {
+        if (confirm('Сбросить всю очередь? Все текущие талоны будут удалены.')) {
+            queueData = {
+                tickets: [],
+                current: null,
+                history: []
+            };
+            saveQueue();
+            alert('Очередь сброшена');
+        }
+    }
+    
+    // === ПОСЕТИТЕЛЬ ===
+    let currentPatientTicket = null;
+    
+    function takeTicket() {
+        // Генерируем новый номер (последний номер в очереди или истории + 1)
+        let maxNum = 0;
+        if (queueData.current) maxNum = Math.max(maxNum, queueData.current);
+        if (queueData.tickets.length > 0) maxNum = Math.max(maxNum, ...queueData.tickets);
+        if (queueData.history.length > 0) maxNum = Math.max(maxNum, ...queueData.history);
+        
+        const newTicket = maxNum + 1;
+        queueData.tickets.push(newTicket);
+        saveQueue();
+        
+        currentPatientTicket = newTicket;
+        
+        document.getElementById('patient-ticket-area').style.display = 'none';
+        document.getElementById('patient-status').style.display = 'block';
+        document.getElementById('ticket-number').innerText = currentPatientTicket;
+        
+        refreshStatus();
+    }
+    
+    function refreshStatus() {
+        if (!currentPatientTicket) return;
+        
+        // Позиция в очереди
+        const position = queueData.tickets.indexOf(currentPatientTicket);
+        let positionText = '—';
+        let waitMinutes = '—';
+        
+        if (position !== -1) {
+            positionText = (position + 1) + '-й в очереди';
+            // Примерное время: 5 минут на человека
+            const minutes = (position + 1) * 5;
+            waitMinutes = `${minutes} минут`;
+        } else if (queueData.current === currentPatientTicket) {
+            positionText = 'СЕЙЧАС ВАША ОЧЕРЕДЬ!';
+            waitMinutes = '0 минут — заходите!';
+        } else if (queueData.history.includes(currentPatientTicket)) {
+            positionText = '✅ Уже обслужены';
+            waitMinutes = 'Спасибо за визит!';
+        } else {
+            positionText = 'Ожидание...';
+        }
+        
+        document.getElementById('position-in-queue').innerText = positionText;
+        document.getElementById('estimated-time').innerHTML = waitMinutes;
+        document.getElementById('current-serving').innerText = queueData.current || '—';
+        
+        // Уведомление, если осталось 2 человека до очереди
+        if (position === 1 && !window.notified) {
+            window.notified = true;
+            speakText(`Внимание! До вашей очереди остался 1 человек. Будьте готовы.`);
+            alert('🔔 До вашей очереди остался 1 человек!');
+        } else if (position === 0 && queueData.current !== currentPatientTicket) {
+            window.notified = false;
+        }
+    }
+    
+    // === ТАБЛО ===
+    function updateScreenUI() {
+        const screenCurrent = document.getElementById('screen-current');
+        const screenHistory = document.getElementById('screen-history');
+        if (screenCurrent) {
+            screenCurrent.innerText = queueData.current || '—';
+        }
+        if (screenHistory) {
+            const lastHistory = queueData.history.slice(-5).reverse();
+            screenHistory.innerHTML = lastHistory.map(t => `№${t}`).join(' → ');
+        }
+    }
+    
+    // === ГОЛОСОВОЕ ОПОВЕЩЕНИЕ ===
+    function speakText(text) {
+        if (!window.speechSynthesis) return;
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'ru-RU';
+        utterance.rate = 0.9;
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(utterance);
+    }
+    
+    // === ПЕРЕКЛЮЧЕНИЕ РЕЖИМОВ ===
+    function switchMode(mode) {
+        document.querySelectorAll('.mode-panel').forEach(panel => panel.classList.remove('active'));
+        document.getElementById(`${mode}-panel`).classList.add('active');
+        
+        document.querySelectorAll('.mode-btn').forEach(btn => btn.classList.remove('active'));
+        event.target.classList.add('active');
+        
+        if (mode === 'staff') updateStaffUI();
+        if (mode === 'patient') refreshStatus();
+        if (mode === 'screen') updateScreenUI();
+    }
+    
+    // Автообновление каждые 3 секунды
+    setInterval(() => {
+        updateAllUI();
+        if (currentPatientTicket) refreshStatus();
+    }, 3000);
+    
+    // Инициализация
+    loadQueue();
+    
+    // Выносим функции в глобальный объект
+    window.switchMode = switchMode;
+    window.takeTicket = takeTicket;
+    window.refreshStatus = refreshStatus;
+    window.nextInQueue = nextInQueue;
+    window.resetQueue = resetQueue;
+</script>
+</body>
+</html>
